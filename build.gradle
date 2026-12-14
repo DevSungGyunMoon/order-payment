@@ -1,0 +1,50 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.5.16'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.orderpayment'
+version = '0.0.1-SNAPSHOT'
+description = 'Order-Payment - 멱등성(중복 결제 방지)을 학습하기 위한 주문·결제 백엔드'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+	// 1일차는 H2(MySQL 호환 모드)로 시작한다. 유니크 제약과 락 동작이 중요해지는 시점에 MySQL로 옮긴다.
+	runtimeOnly 'com.h2database:h2'
+
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+}
+
+// 프로젝트가 한글이 들어간 경로(예: OneDrive 의 "바탕 화면")에 있으면 Windows 에서
+// 테스트 워커가 클래스를 찾지 못한다(ClassNotFoundException).
+// -PlocalBuildDir=C:/영문/경로 를 주면 빌드 산출물만 그쪽에 만든다.
+if (project.hasProperty('localBuildDir')) {
+	layout.buildDirectory = file(project.property('localBuildDir'))
+}
