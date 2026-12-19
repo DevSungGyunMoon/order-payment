@@ -2,6 +2,7 @@ package com.orderpayment.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.orderpayment.idempotency.IdempotencyRecordRepository;
 import com.orderpayment.mockpg.MockPgState;
 import com.orderpayment.payment.Payment;
 import com.orderpayment.payment.PaymentRepository;
@@ -35,11 +36,13 @@ class OrderApiTest {
 	@Autowired OrderRepository orderRepository;
 	@Autowired PaymentRepository paymentRepository;
 	@Autowired MockPgState mockPg;
+	@Autowired IdempotencyRecordRepository recordRepository;
 
 	Long productId;
 
 	@BeforeEach
 	void setUp() {
+		recordRepository.deleteAll();
 		paymentRepository.deleteAll();
 		orderRepository.deleteAll();
 		productRepository.deleteAll();
@@ -84,7 +87,7 @@ class OrderApiTest {
 	@Test
 	@DisplayName("재고보다 많이 주문하면 409 이고 결제는 시도하지 않는다")
 	void notEnoughStock() {
-		ResponseEntity<String> response = rest.postForEntity("/api/orders",
+		ResponseEntity<String> response = OrderTestClient.order(rest, OrderTestClient.newKey(),
 				new OrderRequest(1L, productId, 11), String.class);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
@@ -103,8 +106,20 @@ class OrderApiTest {
 		assertThat(response.getBody().status()).isEqualTo(OrderStatus.PAID);
 	}
 
+	@Test
+	@DisplayName("Idempotency-Key 헤더 없이 주문하면 400 이고 아무 일도 하지 않는다")
+	void missingIdempotencyKey() {
+		ResponseEntity<String> response = rest.postForEntity("/api/orders",
+				new OrderRequest(1L, productId, 1), String.class);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(orderRepository.count()).isZero();
+		assertThat(mockPg.charges()).isEmpty();
+	}
+
 	private ResponseEntity<OrderResponse> order(int quantity) {
-		return rest.postForEntity("/api/orders", new OrderRequest(1L, productId, quantity), OrderResponse.class);
+		return OrderTestClient.order(rest, OrderTestClient.newKey(),
+				new OrderRequest(1L, productId, quantity), OrderResponse.class);
 	}
 
 	private int stock() {
